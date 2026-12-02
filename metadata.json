@@ -1,0 +1,6 @@
+{
+  "name": "Timber & Industrial Material Intelligence System",
+  "description": "Professional industrial web application for timber calculations, panel management, cutting optimization, and production preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
