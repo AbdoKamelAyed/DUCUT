@@ -1,4 +1,4 @@
-name: Automated Tests & Typecheck
+name: Automated Tests, Typecheck & Node Server Smoke Test
 
 on:
   push:
@@ -13,20 +13,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm install --no-audit --no-fund
 
       - name: Run TypeScript typecheck
         run: npm run lint
 
-      - name: Run Vitest unit and integration suite
+      - name: Run Vitest unit & integration suite
         run: npm test
 
-      - name: Verify production build
+      - name: Build production bundle
         run: npm run build
+
+      - name: Smoke test Node.js Express production server
+        run: |
+          NODE_ENV=production PORT=3123 node server.ts &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:3123/api/health | grep -q '"status":"ok"'; then
+              echo "Node.js server healthcheck passed"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Node.js server failed healthcheck"
+          exit 1

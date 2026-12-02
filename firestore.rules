@@ -1,0 +1,218 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Reusable Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'abdokamel200514@gmail.com'
+      );
+    }
+
+    function isValidClientAccount(data) {
+      return data.keys().hasAll([
+        'ownerId', 'clientCode', 'companyName', 'contactName',
+        'email', 'creditTier', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'clientCode', 'companyName', 'contactName',
+        'email', 'phone', 'industry', 'country', 'creditTier',
+        'status', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && isValidId(data.ownerId)
+      && data.clientCode is string && data.clientCode.size() >= 2 && data.clientCode.size() <= 32
+      && data.clientCode.matches('^[A-Z0-9\\-]{2,32}$')
+      && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120
+      && data.contactName is string && data.contactName.size() >= 2 && data.contactName.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+      && (!('industry' in data) || (data.industry is string && data.industry.size() <= 80))
+      && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+      && data.creditTier is string && data.creditTier in ['standard', 'preferred', 'enterprise']
+      && data.status is string && data.status in ['active', 'on-hold', 'archived']
+      && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidClientProject(data) {
+      return data.keys().hasAll([
+        'ownerId', 'clientId', 'projectCode', 'name',
+        'status', 'currency', 'estimatedCost', 'partCount',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'clientId', 'projectCode', 'name',
+        'status', 'currency', 'estimatedCost', 'partCount',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && isValidId(data.ownerId)
+      && data.clientId is string && isValidId(data.clientId)
+      && data.projectCode is string && data.projectCode.size() >= 2 && data.projectCode.size() <= 32
+      && data.projectCode.matches('^[A-Z0-9\\-]{2,32}$')
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+      && data.status is string && data.status in ['draft', 'active', 'in-production', 'completed', 'archived']
+      && data.currency is string && data.currency.size() == 3 && data.currency.matches('^[A-Z]{3}$')
+      && data.estimatedCost is number && data.estimatedCost >= 0
+      && data.partCount is int && data.partCount >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt'])
+      && data.uid is string && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.role == 'engineer'
+      && data.createdAt is timestamp;
+    }
+
+    // Owner-scoped Industrial Clients (PII isolated to Owner or Admin)
+    match /clients/{clientId} {
+      allow get: if isSignedIn() && isValidId(clientId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(clientId)
+        && isValidClientAccount(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(clientId)
+        && isValidClientAccount(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && existing().status != 'archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientCode', 'companyName', 'contactName', 'email',
+              'phone', 'industry', 'country', 'creditTier',
+              'status', 'notes', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(clientId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Client Production Projects Subcollection (Master Gate checks parent client)
+      match /projects/{projectId} {
+        allow get: if isSignedIn() && isValidId(clientId) && isValidId(projectId)
+          && (
+            isAdmin() || (
+              existing().ownerId == request.auth.uid &&
+              get(/databases/$(database)/documents/clients/$(clientId)).data.ownerId == request.auth.uid
+            )
+          );
+
+        allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(clientId)
+          && isValidId(projectId)
+          && isValidClientProject(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().clientId == clientId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/clients/$(clientId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(clientId)
+          && isValidId(projectId)
+          && isValidClientProject(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().clientId == existing().clientId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              existing().ownerId == request.auth.uid
+              && !(existing().status in ['completed', 'archived'])
+              && get(/databases/$(database)/documents/clients/$(clientId)).data.ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'projectCode', 'name', 'status', 'currency',
+                'estimatedCost', 'partCount', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(clientId)
+          && isValidId(projectId)
+          && (
+            isAdmin() || (
+              existing().ownerId == request.auth.uid &&
+              get(/databases/$(database)/documents/clients/$(clientId)).data.ownerId == request.auth.uid
+            )
+          );
+      }
+    }
+
+    // Non-PII User Profile
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() || (
+            userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName'])
+          )
+        );
+    }
+
+    // Restricted Admin Registry
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list, write: if isAdmin();
+    }
+  }
+}

@@ -459,4 +459,6 @@ export type ModuleRoute =
   | 'offcuts'
   | 'costing'
   | 'reports'
+  | 'clients'
+  | 'deployment'
   | 'settings';

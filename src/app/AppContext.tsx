@@ -10,6 +10,12 @@ import {
   type StoreName,
 } from '../database/idb';
 import { SEED_SETTINGS } from '../data/seedData';
+import { useToastManager } from '../hooks/useToastManager';
+import type {
+  ToastNotification,
+  ToastOptions,
+  ToastType,
+} from '../services/syncNotifications';
 import type {
   AppSettings,
   CostRecord,
@@ -57,8 +63,10 @@ interface AppContextValue {
   reloadAll: () => Promise<void>;
   exportBackup: () => Promise<DatabaseBackupBundle>;
   restoreBackup: (bundle: DatabaseBackupBundle) => Promise<{ restoredStores: number; restoredRecords: number }>;
-  toast: { message: string; type: 'info' | 'success' | 'error' } | null;
-  notify: (message: string, type?: 'info' | 'success' | 'error') => void;
+  toast: ToastNotification | null;
+  toasts: ToastNotification[];
+  dismissToast: (id: string) => void;
+  notify: (message: string, type?: ToastType, options?: ToastOptions) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -85,14 +93,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [projectVersions, setProjectVersions] = useState<ProjectVersionSnapshot[]>([]);
   const [costRecords, setCostRecords] = useState<CostRecord[]>([]);
   const [syncHistory, setSyncHistory] = useState<SyncHistoryRecord[]>([]);
-  const [toast, setToast] = useState<{ message: string; type: 'info' | 'success' | 'error' } | null>(null);
-
-  const notify = useCallback((message: string, type: 'info' | 'success' | 'error' = 'info') => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast((prev) => (prev?.message === message ? null : prev));
-    }, 3800);
-  }, []);
+  const { toast, toasts, dismissToast, notify } = useToastManager();
 
   const setRoute = useCallback((r: ModuleRoute) => {
     setRouteState(r);
@@ -278,6 +279,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         exportBackup: exportFullBackup,
         restoreBackup,
         toast,
+        toasts,
+        dismissToast,
         notify,
       }}
     >

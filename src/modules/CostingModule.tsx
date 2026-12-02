@@ -64,7 +64,7 @@ export const CostingModule: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 text-xs">
           <span className="font-semibold text-sm">{activeProject.name}</span>
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-md">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
             {(
               [
                 ['per-sheet', 'Per-Sheet Model'],
@@ -76,8 +76,10 @@ export const CostingModule: React.FC = () => {
                 key={m}
                 type="button"
                 onClick={() => setPricingModel(m)}
-                className={`px-2.5 py-1 rounded font-medium ${
-                  pricingModel === m ? 'bg-white dark:bg-slate-900 shadow-sm' : 'text-slate-600 dark:text-slate-400'
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  pricingModel === m
+                    ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 {label}
@@ -92,7 +94,7 @@ export const CostingModule: React.FC = () => {
             await saveRecord('cost_records', cost);
             notify('Saved cost estimate record to IndexedDB.', 'success');
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 text-white hover:from-amber-400 hover:to-orange-500 shadow-xs"
         >
           <Save className="w-3.5 h-3.5" /> Save Cost Record
         </button>
@@ -213,27 +215,57 @@ export const CostingModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-3">
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
           <h3 className="text-base font-semibold">Cost Breakdown ({activeProject.currency})</h3>
+          {cost.totalCost > 0 && (
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-slate-100 dark:bg-slate-800">
+              {[
+                { val: cost.materialCost, cls: 'bg-cyan-500' },
+                { val: cost.wasteAllowanceCost, cls: 'bg-rose-500' },
+                { val: cost.edgeBandingCost, cls: 'bg-emerald-500' },
+                { val: cost.adhesiveCost, cls: 'bg-teal-500' },
+                { val: cost.processingCost, cls: 'bg-amber-500' },
+                { val: cost.additionalExpensesCost, cls: 'bg-violet-500' },
+              ]
+                .filter((s) => s.val > 0)
+                .map((seg, i) => (
+                  <div
+                    key={i}
+                    style={{ width: `${(seg.val / cost.totalCost) * 100}%` }}
+                    className={`${seg.cls} h-full`}
+                  />
+                ))}
+            </div>
+          )}
           <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
             {[
-              ['Sheet / Panel Material Cost', cost.materialCost],
-              ['Material Waste Allowance', cost.wasteAllowanceCost],
-              ['Edge-Banding Cost (incl. waste)', cost.edgeBandingCost],
-              ['Adhesive & Bonding Cost', cost.adhesiveCost],
-              ['Processing & Sawing Allowance', cost.processingCost],
-              ['Additional Expenses', cost.additionalExpensesCost],
-            ].map(([label, amount]) => (
-              <div key={String(label)} className="py-2.5 flex justify-between">
-                <span className="text-slate-600 dark:text-slate-300">{label}</span>
+              { label: 'Sheet / Panel Material Cost', amount: cost.materialCost, swatch: 'text-cyan-500' },
+              {
+                label:
+                  pricingModel === 'per-sheet'
+                    ? 'Material Waste Allowance (included in full sheets)'
+                    : 'Material Waste Allowance',
+                amount: cost.wasteAllowanceCost,
+                swatch: 'text-rose-500',
+              },
+              { label: 'Edge-Banding Cost (incl. waste)', amount: cost.edgeBandingCost, swatch: 'text-emerald-500' },
+              { label: 'Adhesive & Bonding Cost', amount: cost.adhesiveCost, swatch: 'text-teal-500' },
+              { label: 'Processing & Sawing Allowance', amount: cost.processingCost, swatch: 'text-amber-500' },
+              { label: 'Additional Expenses', amount: cost.additionalExpensesCost, swatch: 'text-violet-500' },
+            ].map((row) => (
+              <div key={row.label} className="py-2.5 flex justify-between items-center gap-3">
+                <span className="text-slate-600 dark:text-slate-300">
+                  <strong className={`${row.swatch} me-1.5`}>■</strong>
+                  {row.label}
+                </span>
                 <span className="font-mono tabular-nums font-medium">
-                  {activeProject.currency} {formatNumber(Number(amount), 2, numSys)}
+                  {activeProject.currency} {formatNumber(Number(row.amount), 2, numSys)}
                 </span>
               </div>
             ))}
             <div className="py-3 flex justify-between text-base font-bold">
               <span>Total Estimated Production Cost</span>
-              <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
+              <span className="font-mono tabular-nums bg-gradient-to-r from-amber-600 to-rose-600 dark:from-amber-400 dark:to-rose-400 bg-clip-text text-transparent">
                 {activeProject.currency} {formatNumber(cost.totalCost, 2, numSys)}
               </span>
             </div>

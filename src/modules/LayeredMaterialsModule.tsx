@@ -131,7 +131,7 @@ export const LayeredMaterialsModule: React.FC = () => {
         <button
           type="button"
           onClick={handleSaveTemplate}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 whitespace-nowrap shrink-0"
         >
           <Save className="w-3.5 h-3.5" /> Save Reusable Template
         </button>

@@ -1,9 +1,129 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Plus, Search } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { formatNumber } from '../config/i18n';
 import { matchPartsToOffcuts, transitionOffcutStatus } from '../engines/offcuts';
 import type { GrainDirection, OffcutItem, OffcutStatus } from '../types/domain';
+
+const CELL_INPUT =
+  'w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:bg-white dark:focus:bg-slate-900';
+
+const OffcutEditableRow: React.FC<{
+  item: OffcutItem;
+  onCommit: (next: OffcutItem) => Promise<void>;
+  onStatusChange: (item: OffcutItem, nextStatus: OffcutStatus) => Promise<void>;
+  onViewHistory: (item: OffcutItem) => void;
+}> = ({ item, onCommit, onStatusChange, onViewHistory }) => {
+  const [draft, setDraft] = useState<OffcutItem>(item);
+
+  useEffect(() => {
+    setDraft(item);
+  }, [item]);
+
+  const commitIfValid = async (candidate: OffcutItem) => {
+    if (!candidate.offcutCode.trim() || candidate.lengthMm <= 0 || candidate.widthMm <= 0) {
+      setDraft(item);
+      return;
+    }
+    if (JSON.stringify(candidate) !== JSON.stringify(item)) {
+      await onCommit(candidate);
+    }
+  };
+
+  return (
+    <tr className="hover:bg-slate-50/80 dark:hover:bg-slate-800/30">
+      <td className="py-1.5 px-2.5 min-w-[122px]">
+        <input
+          aria-label={`Offcut ID ${item.offcutCode}`}
+          value={draft.offcutCode}
+          onChange={(e) => setDraft({ ...draft, offcutCode: e.target.value })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={`${CELL_INPUT} font-mono font-semibold`}
+        />
+      </td>
+      <td className="py-1.5 px-2 min-w-[165px]">
+        <div className="font-medium text-slate-900 dark:text-slate-100">{item.materialName}</div>
+        <div className="text-[11px] text-slate-500">
+          {item.color} · {item.thicknessMm}mm · Grain: {item.grainDirection}
+        </div>
+      </td>
+      <td className="py-1.5 px-1.5 w-20">
+        <input
+          type="number"
+          min={1}
+          aria-label={`Length mm for ${item.offcutCode}`}
+          value={draft.lengthMm}
+          onChange={(e) => setDraft({ ...draft, lengthMm: Number(e.target.value) })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={`${CELL_INPUT} text-end font-mono tabular-nums`}
+        />
+      </td>
+      <td className="py-1.5 px-1.5 w-20">
+        <input
+          type="number"
+          min={1}
+          aria-label={`Width mm for ${item.offcutCode}`}
+          value={draft.widthMm}
+          onChange={(e) => setDraft({ ...draft, widthMm: Number(e.target.value) })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={`${CELL_INPUT} text-end font-mono tabular-nums`}
+        />
+      </td>
+      <td className="py-1.5 px-2 min-w-[125px]">
+        <input
+          aria-label={`Location for ${item.offcutCode}`}
+          value={draft.location}
+          onChange={(e) => setDraft({ ...draft, location: e.target.value })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={CELL_INPUT}
+        />
+      </td>
+      <td className="py-1.5 px-2 text-xs capitalize font-medium text-slate-700 dark:text-slate-200">
+        {item.status}
+      </td>
+      <td className="py-1.5 px-3 text-end whitespace-nowrap space-x-1">
+        {item.status === 'available' && (
+          <button
+            type="button"
+            onClick={() => void onStatusChange(item, 'reserved')}
+            className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Reserve
+          </button>
+        )}
+        {(item.status === 'available' || item.status === 'reserved') && (
+          <button
+            type="button"
+            onClick={() => void onStatusChange(item, 'consumed')}
+            className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Consume
+          </button>
+        )}
+        {item.status !== 'damaged' && (
+          <button
+            type="button"
+            onClick={() => void onStatusChange(item, 'damaged')}
+            className="px-2 py-1 text-xs rounded border border-red-200 text-red-700 dark:border-red-900 dark:text-red-400"
+          >
+            Damaged
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onViewHistory(item)}
+          className="px-2 py-1 text-xs rounded text-slate-600 dark:text-slate-300 underline"
+        >
+          History
+        </button>
+      </td>
+    </tr>
+  );
+};
 
 export const OffcutsModule: React.FC = () => {
   const {
@@ -20,8 +140,8 @@ export const OffcutsModule: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | OffcutStatus>('all');
-  const [showAdd, setShowAdd] = useState(false);
   const [selectedHistory, setSelectedHistory] = useState<OffcutItem | null>(null);
+  const codeRef = useRef<HTMLInputElement | null>(null);
 
   const allMaterials = useMemo(
     () => [
@@ -43,9 +163,9 @@ export const OffcutsModule: React.FC = () => {
     [industrialPanels, plywood]
   );
 
-  const [newOffcut, setNewOffcut] = useState<OffcutItem>(() => ({
+  const buildBlank = (): OffcutItem => ({
     id: `off_${Date.now()}`,
-    offcutCode: `OFF-${Math.floor(Math.random() * 900 + 100)}`,
+    offcutCode: `OFF-${String(offcuts.length + 1).padStart(3, '0')}`,
     originalSheetId: 'manual',
     materialId: allMaterials[0]?.id || '',
     materialName: allMaterials[0]?.name || '',
@@ -58,7 +178,9 @@ export const OffcutsModule: React.FC = () => {
     createdAt: new Date().toISOString(),
     status: 'available',
     history: [],
-  }));
+  });
+
+  const [newOffcut, setNewOffcut] = useState<OffcutItem>(() => buildBlank());
 
   const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0];
   const projectParts = parts.filter((p) => p.projectId === activeProject?.id);
@@ -92,15 +214,15 @@ export const OffcutsModule: React.FC = () => {
     notify(`Offcut ${item.offcutCode} marked ${nextStatus}.`, 'success');
   };
 
-  const handleAddOffcut = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newOffcut.widthMm <= 0 || newOffcut.lengthMm <= 0) {
-      notify('Offcut dimensions must be positive.', 'error');
+  const handleAddOffcut = async () => {
+    if (!newOffcut.offcutCode.trim() || newOffcut.widthMm <= 0 || newOffcut.lengthMm <= 0) {
+      notify('Enter a valid offcut code and positive dimensions.', 'error');
+      codeRef.current?.focus();
       return;
     }
     await saveRecord('offcuts', {
       ...newOffcut,
-      id: `off_${Date.now()}`,
+      id: `off_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
       history: [
         {
@@ -110,8 +232,8 @@ export const OffcutsModule: React.FC = () => {
         },
       ],
     });
-    setShowAdd(false);
     notify(`Registered offcut ${newOffcut.offcutCode}.`, 'success');
+    setNewOffcut(buildBlank());
   };
 
   return (
@@ -125,7 +247,7 @@ export const OffcutsModule: React.FC = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search offcut code, material, rack..."
-              className="w-full ps-9 pe-3 py-1.5 text-sm rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              className="w-full ps-9 pe-3 py-1.5 text-sm rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
             />
           </div>
           <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-md">
@@ -146,10 +268,10 @@ export const OffcutsModule: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setShowAdd(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700"
+          onClick={() => codeRef.current?.focus()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 whitespace-nowrap shrink-0"
         >
-          <Plus className="w-3.5 h-3.5" /> Register Offcut
+          <Plus className="w-3.5 h-3.5" /> Quick Entry Row
         </button>
       </div>
 
@@ -176,101 +298,117 @@ export const OffcutsModule: React.FC = () => {
         </div>
       )}
 
-      {/* Offcuts Table */}
+      {/* Offcuts Inline Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto">
-        <table className="w-full text-sm text-start">
+        <table className="w-full text-xs text-start">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              <th className="py-2.5 px-4 text-start font-medium">Offcut ID</th>
-              <th className="py-2.5 px-3 text-start font-medium">Material</th>
-              <th className="py-2.5 px-3 text-end font-medium">Dimensions (mm)</th>
-              <th className="py-2.5 px-3 text-start font-medium">Location</th>
-              <th className="py-2.5 px-3 text-start font-medium">Status</th>
-              <th className="py-2.5 px-4 text-end font-medium">Workflow Actions</th>
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th className="py-2.5 px-2.5 text-start font-semibold">Offcut ID</th>
+              <th className="py-2.5 px-2 text-start font-semibold">Material</th>
+              <th className="py-2.5 px-1.5 text-end font-semibold">L (mm)</th>
+              <th className="py-2.5 px-1.5 text-end font-semibold">W (mm)</th>
+              <th className="py-2.5 px-2 text-start font-semibold">Location</th>
+              <th className="py-2.5 px-2 text-start font-semibold">Status</th>
+              <th className="py-2.5 px-3 text-end font-semibold">Workflow Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr data-testid="offcut-new-row" className="bg-sky-50/50 dark:bg-sky-950/20">
+              <td className="py-2 px-2.5 min-w-[122px]">
+                <input
+                  ref={codeRef}
+                  aria-label="New offcut code"
+                  value={newOffcut.offcutCode}
+                  onChange={(e) => setNewOffcut({ ...newOffcut, offcutCode: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && void handleAddOffcut()}
+                  className={`${CELL_INPUT} font-mono font-semibold`}
+                />
+              </td>
+              <td className="py-2 px-2 min-w-[165px]">
+                <select
+                  aria-label="New offcut material"
+                  value={newOffcut.materialId}
+                  onChange={(e) => {
+                    const m = allMaterials.find((x) => x.id === e.target.value);
+                    if (!m) return;
+                    setNewOffcut({
+                      ...newOffcut,
+                      materialId: m.id,
+                      materialName: m.name,
+                      thicknessMm: m.t,
+                      color: m.color,
+                      grainDirection: m.grain,
+                    });
+                  }}
+                  className={CELL_INPUT}
+                >
+                  {allMaterials.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td className="py-2 px-1.5 w-20">
+                <input
+                  type="number"
+                  min={1}
+                  aria-label="New offcut length"
+                  value={newOffcut.lengthMm}
+                  onChange={(e) => setNewOffcut({ ...newOffcut, lengthMm: Number(e.target.value) })}
+                  onKeyDown={(e) => e.key === 'Enter' && void handleAddOffcut()}
+                  className={`${CELL_INPUT} text-end font-mono tabular-nums`}
+                />
+              </td>
+              <td className="py-2 px-1.5 w-20">
+                <input
+                  type="number"
+                  min={1}
+                  aria-label="New offcut width"
+                  value={newOffcut.widthMm}
+                  onChange={(e) => setNewOffcut({ ...newOffcut, widthMm: Number(e.target.value) })}
+                  onKeyDown={(e) => e.key === 'Enter' && void handleAddOffcut()}
+                  className={`${CELL_INPUT} text-end font-mono tabular-nums`}
+                />
+              </td>
+              <td className="py-2 px-2 min-w-[125px]">
+                <input
+                  aria-label="New offcut rack location"
+                  value={newOffcut.location}
+                  onChange={(e) => setNewOffcut({ ...newOffcut, location: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && void handleAddOffcut()}
+                  className={CELL_INPUT}
+                />
+              </td>
+              <td className="py-2 px-2 text-xs text-sky-700 dark:text-sky-400 font-medium">
+                available
+              </td>
+              <td className="py-2 px-3 text-end">
+                <button
+                  type="button"
+                  onClick={() => void handleAddOffcut()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-sky-600 text-white hover:bg-sky-700 whitespace-nowrap shrink-0"
+                >
+                  <Check className="w-3.5 h-3.5" /> Add
+                </button>
+              </td>
+            </tr>
+
             {filtered.map((o) => (
-              <tr key={o.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                <td className="py-3 px-4 font-mono text-xs font-semibold">{o.offcutCode}</td>
-                <td className="py-3 px-3">
-                  <div className="font-medium">{o.materialName}</div>
-                  <div className="text-xs text-slate-500">{o.color} · Grain: {o.grainDirection}</div>
-                </td>
-                <td className="py-3 px-3 text-end font-mono tabular-nums text-xs">
-                  {o.lengthMm}×{o.widthMm}×{o.thicknessMm}
-                </td>
-                <td className="py-3 px-3 text-xs">{o.location}</td>
-                <td className="py-3 px-3 text-xs capitalize">{o.status}</td>
-                <td className="py-3 px-4 text-end whitespace-nowrap space-x-1">
-                  {o.status === 'available' && (
-                    <button type="button" onClick={() => handleStatusChange(o, 'reserved')} className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700">Reserve</button>
-                  )}
-                  {(o.status === 'available' || o.status === 'reserved') && (
-                    <button type="button" onClick={() => handleStatusChange(o, 'consumed')} className="px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700">Consume</button>
-                  )}
-                  {o.status !== 'damaged' && (
-                    <button type="button" onClick={() => handleStatusChange(o, 'damaged')} className="px-2 py-1 text-xs rounded border border-red-200 text-red-700 dark:border-red-900 dark:text-red-400">Damaged</button>
-                  )}
-                  <button type="button" onClick={() => setSelectedHistory(o)} className="px-2 py-1 text-xs rounded text-slate-600 dark:text-slate-300 underline">History</button>
-                </td>
-              </tr>
+              <OffcutEditableRow
+                key={o.id}
+                item={o}
+                onCommit={async (next) => {
+                  await saveRecord('offcuts', next);
+                  notify(`Updated offcut "${next.offcutCode}".`, 'success');
+                }}
+                onStatusChange={handleStatusChange}
+                onViewHistory={(target) => setSelectedHistory(target)}
+              />
             ))}
           </tbody>
         </table>
       </div>
-
-      {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleAddOffcut} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full max-w-lg p-6 space-y-4">
-            <h3 className="text-lg font-semibold">Register Remnant Offcut</h3>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <label className="block">
-                <span className="text-xs text-slate-500">Offcut Code</span>
-                <input required value={newOffcut.offcutCode} onChange={(e) => setNewOffcut({ ...newOffcut, offcutCode: e.target.value })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono" />
-              </label>
-              <label className="block">
-                <span className="text-xs text-slate-500">Material</span>
-                <select
-                  value={newOffcut.materialId}
-                  onChange={(e) => {
-                    const m = allMaterials.find((x) => x.id === e.target.value);
-                    if (m) {
-                      setNewOffcut({
-                        ...newOffcut,
-                        materialId: m.id,
-                        materialName: m.name,
-                        thicknessMm: m.t,
-                        color: m.color,
-                        grainDirection: m.grain,
-                      });
-                    }
-                  }}
-                  className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                >
-                  {allMaterials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-xs text-slate-500">Length (mm)</span>
-                <input type="number" min={1} value={newOffcut.lengthMm} onChange={(e) => setNewOffcut({ ...newOffcut, lengthMm: Number(e.target.value) })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono" />
-              </label>
-              <label className="block">
-                <span className="text-xs text-slate-500">Width (mm)</span>
-                <input type="number" min={1} value={newOffcut.widthMm} onChange={(e) => setNewOffcut({ ...newOffcut, widthMm: Number(e.target.value) })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono" />
-              </label>
-              <label className="block col-span-2">
-                <span className="text-xs text-slate-500">Rack / Storage Location</span>
-                <input value={newOffcut.location} onChange={(e) => setNewOffcut({ ...newOffcut, location: e.target.value })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              </label>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setShowAdd(false)} className="px-4 py-2 text-xs rounded border border-slate-200 dark:border-slate-700">Cancel</button>
-              <button type="submit" className="px-4 py-2 text-xs font-medium rounded bg-amber-600 text-white hover:bg-amber-700">Register Offcut</button>
-            </div>
-          </form>
-        </div>
-      )}
 
       {selectedHistory && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -280,11 +418,19 @@ export const OffcutsModule: React.FC = () => {
               {selectedHistory.history.map((h, i) => (
                 <li key={i} className="p-2 rounded bg-slate-50 dark:bg-slate-800">
                   <div className="font-semibold">{h.action}</div>
-                  <div className="text-slate-500">{h.date.slice(0, 16).replace('T', ' ')} · {h.note}</div>
+                  <div className="text-slate-500">
+                    {h.date.slice(0, 16).replace('T', ' ')} · {h.note}
+                  </div>
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setSelectedHistory(null)} className="w-full py-2 text-xs font-medium rounded bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">Close</button>
+            <button
+              type="button"
+              onClick={() => setSelectedHistory(null)}
+              className="w-full py-2 text-xs font-medium rounded bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}

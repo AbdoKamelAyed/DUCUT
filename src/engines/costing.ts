@@ -6,7 +6,7 @@ import type {
   PlywoodProduct,
   ProjectRecord,
 } from '../types/domain';
-import { calculateEdgeBanding } from './edgeBanding';
+import { calculateEdgeBanding } from './edgeBanding.ts';
 
 export interface MaterialCatalogPriceLookup {
   id: string;

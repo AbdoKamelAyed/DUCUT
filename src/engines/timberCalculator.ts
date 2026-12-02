@@ -4,7 +4,7 @@ import {
   cubicMetersToBoardFeet,
   cubicMetersToCubicFeet,
   toMeters,
-} from './units';
+} from './units.ts';
 
 export interface TimberCalculationResult {
   method: string;

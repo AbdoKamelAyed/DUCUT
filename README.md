@@ -19,44 +19,46 @@ An offline-capable, modular industrial engineering web application built for fur
 ## Architecture
 
 ```text
+server.ts         Node.js + Express production & Vite dev server (/api/health, /api/optimize, /api/timber/calculate, /api/snapshots)
+Dockerfile        Multi-stage Node 22 Alpine container image for production Node.js hosting
 src/
-  app/          Central AppContext state & IndexedDB hydration
-  components/   ErrorBoundary, PWAInstallButton, OfflineBanner
-  config/       i18n dictionary, RTL helpers, numeral formatting
-  data/         Authenticated seed datasets
-  database/     IndexedDB schema (v2, 16 object stores), backup/restore, integrity check
-  engines/      Pure unit-tested engineering logic (units, timber, cutting, edge-banding, offcuts, costing, xlsx, ID)
-  layouts/      Responsive RTL/LTR workspace shell
-  modules/      Lazy-loaded module workspaces
-  services/     PDF/XLSX/CSV/SVG/PNG exporters & GitHub REST client
-  types/        Strict TypeScript domain models
-  workers/      Web Worker for non-blocking 2D optimization
+  app/            Central AppContext state & IndexedDB hydration
+  components/     ErrorBoundary, PWAInstallButton, OfflineBanner
+  config/         i18n dictionary, RTL helpers, numeral formatting
+  data/           Authenticated seed datasets
+  database/       IndexedDB schema (v2, 16 object stores), backup/restore, integrity check
+  engines/        Pure unit-tested engineering logic shared across browser, Web Worker, and Node.js
+  layouts/        Responsive RTL/LTR workspace shell
+  modules/        Lazy-loaded module workspaces (including Action Deployment & Node.js Center)
+  services/       PDF/XLSX/CSV/SVG/PNG exporters, Node.js API client, & GitHub Actions/Sync client
+  types/          Strict TypeScript domain models
+  workers/        Web Worker for non-blocking 2D optimization
 ```
 
-## Development in GitHub Codespaces
+## Development in GitHub Codespaces & Node.js
 
 1. Open the repository in **GitHub Codespaces** (uses `.devcontainer/devcontainer.json` with Node 22 and port `3000` forwarded).
 2. Install dependencies: `npm install`
-3. Start development server: `npm run dev`
+3. Start full-stack Node.js + Vite server: `npm run dev`
 4. Run TypeScript check: `npm run lint`
-5. Run automated tests: `npm test`
-6. Build production bundle: `npm run build`
+5. Run automated tests (engines, IndexedDB, and Node.js Express APIs): `npm test`
+6. Build & start Node.js production server: `npm run build && npm start`
 
 ## Automated Testing
 
-Vitest (`vitest.config.ts`) runs unit, integration, edge-case, invalid-input, and benchmark dataset tests across all engines and IndexedDB persistence (`fake-indexeddb`):
+Vitest (`vitest.config.ts`) runs unit, integration, edge-case, invalid-input, benchmark, and Node.js HTTP endpoint tests:
 
 ```bash
 npm test
 ```
 
-## GitHub Pages Deployment
+## GitHub Actions Deployment & Docker
 
-Push to `main` triggers `.github/workflows/deploy.yml`:
-1. Runs `npm run lint` and `npm test`.
+Push to `main` (or trigger `workflow_dispatch` from the **Action Deployment & Node.js** module or GitHub UI) runs `.github/workflows/deploy.yml`:
+1. Runs `npm run lint`, `npm test`, `npm run build`, and a live `node server.ts` `/api/health` smoke test.
 2. Halts deployment if any check fails.
-3. Builds with `VITE_BASE_PATH=/<repo-name>/` for accurate GitHub Pages asset routing.
-4. Deploys `./dist` via `actions/deploy-pages@v4`.
+3. Deploys static offline PWA to **GitHub Pages** (`actions/deploy-pages@v4`) with `VITE_BASE_PATH=/<repo-name>/`.
+4. Packages a portable **Node.js + Docker server release artifact** (`timis-nodejs-server-bundle`) for containerized or VPS deployment (`docker build -t timis . && docker run -p 3000:3000 timis`).
 
 Enable **Settings -> Pages -> Source: GitHub Actions** in your repository.
 

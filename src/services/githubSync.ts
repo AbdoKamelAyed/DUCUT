@@ -167,3 +167,101 @@ export async function pushBackupToGitHub(params: {
     contentSha: json.content?.sha || '',
   };
 }
+
+export interface GitHubWorkflowSummary {
+  id: number;
+  name: string;
+  path: string;
+  state: string;
+}
+
+export interface GitHubWorkflowRunSummary {
+  id: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  head_branch: string;
+  event: string;
+  created_at: string;
+  html_url: string;
+}
+
+export interface GitHubPagesSummary {
+  html_url?: string;
+  status?: string | null;
+  build_type?: string;
+}
+
+export async function listRepoWorkflows(
+  token: string,
+  repoFullName: string
+): Promise<GitHubWorkflowSummary[]> {
+  const res = await fetch(`${GITHUB_API}/repos/${repoFullName}/actions/workflows`, {
+    headers: buildHeaders(token),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch workflows (${res.status}).`);
+  }
+  const json = (await res.json()) as { workflows?: GitHubWorkflowSummary[] };
+  return json.workflows || [];
+}
+
+export async function listWorkflowRuns(
+  token: string,
+  repoFullName: string
+): Promise<GitHubWorkflowRunSummary[]> {
+  const res = await fetch(`${GITHUB_API}/repos/${repoFullName}/actions/runs?per_page=8`, {
+    headers: buildHeaders(token),
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch workflow runs (${res.status}).`);
+  }
+  const json = (await res.json()) as { workflow_runs?: GitHubWorkflowRunSummary[] };
+  return json.workflow_runs || [];
+}
+
+export async function triggerActionDeploy(params: {
+  token: string;
+  repoFullName: string;
+  workflowIdOrFile: string | number;
+  ref: string;
+  targetMode: 'all' | 'github-pages' | 'node-bundle';
+}): Promise<void> {
+  const url = `${GITHUB_API}/repos/${params.repoFullName}/actions/workflows/${encodeURIComponent(
+    String(params.workflowIdOrFile)
+  )}/dispatches`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      ...buildHeaders(params.token),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      ref: params.ref,
+      inputs: {
+        target_mode: params.targetMode,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Workflow dispatch failed (${res.status}): ${errText.slice(0, 160)}`);
+  }
+}
+
+export async function getPagesDeploymentInfo(
+  token: string,
+  repoFullName: string
+): Promise<GitHubPagesSummary | null> {
+  const res = await fetch(`${GITHUB_API}/repos/${repoFullName}/pages`, {
+    headers: buildHeaders(token),
+  });
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`Failed to query GitHub Pages settings (${res.status}).`);
+  }
+  return (await res.json()) as GitHubPagesSummary;
+}
+

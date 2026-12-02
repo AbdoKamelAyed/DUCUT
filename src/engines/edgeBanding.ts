@@ -1,5 +1,5 @@
 import type { CutListPart, EdgeSide } from '../types/domain';
-import { assertNonNegativeFinite, assertPositiveFinite } from './units';
+import { assertNonNegativeFinite, assertPositiveFinite } from './units.ts';
 
 export interface EdgeBandingGroupSummary {
   key: string;

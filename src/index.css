@@ -3,6 +3,7 @@
 
 @layer base {
   :root {
+    --font-display: 'Outfit', 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
     --font-arabic: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -16,9 +17,65 @@
     font-family: var(--font-arabic);
   }
 
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] .font-display {
+    font-family: var(--font-arabic);
+  }
+
   .font-mono,
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+.timis-grid-canvas {
+  background-color: #f6f8fb;
+  background-image:
+    radial-gradient(at 15% 0%, rgba(14, 165, 233, 0.07) 0px, transparent 48%),
+    radial-gradient(at 88% 4%, rgba(16, 185, 129, 0.05) 0px, transparent 44%),
+    radial-gradient(rgba(100, 116, 139, 0.13) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.dark .timis-grid-canvas {
+  background-color: #080d16;
+  background-image:
+    radial-gradient(at 15% 0%, rgba(14, 165, 233, 0.09) 0px, transparent 50%),
+    radial-gradient(at 88% 4%, rgba(16, 185, 129, 0.06) 0px, transparent 46%),
+    radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.timis-spectrum-line {
+  background: linear-gradient(90deg, #0ea5e9 0%, #10b981 35%, #f59e0b 70%, #6366f1 100%);
+}
+
+@keyframes timisToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.timis-toast-enter {
+  animation: timisToastEnter 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
 

@@ -506,7 +506,7 @@ export const CuttingOptimizationModule: React.FC = () => {
               type="button"
               disabled={running}
               onClick={() => runViaWorker('optimize')}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5" /> {running ? 'Optimizing...' : 'Run Optimization'}
             </button>

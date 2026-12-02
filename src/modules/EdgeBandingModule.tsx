@@ -90,6 +90,12 @@ export const EdgeBandingModule: React.FC = () => {
                 methodology: `4-edge N/S/E/W perimeter sum + ${wastePct}% trimmer/lead-in allowance`,
                 units: 'Metres (m), Millimetres (mm)',
                 warnings: result.missingPriceItems.map((m) => `Missing price/m: ${m}`),
+                summaryStats: [
+                  { label: 'Net Length', value: `${result.netLengthMeters.toFixed(1)} m`, accent: 'sky' },
+                  { label: `Total (+${wastePct}%)`, value: `${result.totalRequiredMeters.toFixed(1)} m`, accent: 'emerald' },
+                  { label: 'Total 100m Rolls', value: `${result.groups.reduce((s, g) => s + g.rollsNeeded100m, 0)}`, accent: 'amber' },
+                  { label: 'Known Cost', value: `${activeProject?.currency || 'USD'} ${result.totalKnownCost.toFixed(2)}`, accent: 'indigo' },
+                ],
                 headers: ['Material', 'Thickness', 'Color', 'Code', 'Total (m)', '100m Rolls', 'Cost'],
                 rows: result.groups.map((g) => [
                   g.material,
@@ -104,7 +110,7 @@ export const EdgeBandingModule: React.FC = () => {
                 filename: 'timis-edge-banding-report.pdf',
               })
             }
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-amber-600 text-white hover:bg-amber-700"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded bg-sky-600 text-white hover:bg-sky-700 whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" /> Export PDF
           </button>

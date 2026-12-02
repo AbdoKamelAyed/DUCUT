@@ -1,9 +1,158 @@
-import React, { useState } from 'react';
-import { Copy, Download, FolderPlus, History, RotateCcw, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Download,
+  FolderPlus,
+  History,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { formatInt } from '../config/i18n';
 import { exportJsonFile } from '../services/exportService';
-import type { ProjectRecord, ProjectStatus, ProjectVersionSnapshot } from '../types/domain';
+import type { NumeralSystem, ProjectRecord, ProjectStatus, ProjectVersionSnapshot } from '../types/domain';
+
+const CELL_INPUT =
+  'w-full px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:bg-white dark:focus:bg-slate-900';
+
+const ProjectEditableRow: React.FC<{
+  project: ProjectRecord;
+  pieceCount: number;
+  selected: boolean;
+  canDelete: boolean;
+  numerals: NumeralSystem;
+  onSelectActive: () => void;
+  onCommit: (next: ProjectRecord) => Promise<void>;
+  onDuplicate: () => Promise<void>;
+  onExport: () => void;
+  onDelete: () => Promise<void>;
+}> = ({
+  project,
+  pieceCount,
+  selected,
+  canDelete,
+  numerals,
+  onSelectActive,
+  onCommit,
+  onDuplicate,
+  onExport,
+  onDelete,
+}) => {
+  const [draft, setDraft] = useState<ProjectRecord>(project);
+
+  useEffect(() => {
+    setDraft(project);
+  }, [project]);
+
+  const commitIfValid = async (candidate: ProjectRecord) => {
+    if (!candidate.name.trim() || !candidate.projectCode.trim()) {
+      setDraft(project);
+      return;
+    }
+    if (JSON.stringify(candidate) !== JSON.stringify(project)) {
+      await onCommit({ ...candidate, updatedAt: new Date().toISOString() });
+    }
+  };
+
+  return (
+    <tr className={selected ? 'bg-sky-50/60 dark:bg-sky-950/20' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/30'}>
+      <td className="py-1.5 px-2.5 min-w-[112px]">
+        <input
+          aria-label={`Project code ${project.projectCode}`}
+          value={draft.projectCode}
+          onChange={(e) => setDraft({ ...draft, projectCode: e.target.value })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={`${CELL_INPUT} font-mono`}
+        />
+      </td>
+      <td className="py-1.5 px-2 min-w-[165px]">
+        <input
+          aria-label={`Project name ${project.name}`}
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={`${CELL_INPUT} font-semibold`}
+        />
+      </td>
+      <td className="py-1.5 px-2 min-w-[125px]">
+        <input
+          aria-label={`Client for ${project.projectCode}`}
+          value={draft.client}
+          onChange={(e) => setDraft({ ...draft, client: e.target.value })}
+          onBlur={() => void commitIfValid(draft)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className={CELL_INPUT}
+        />
+      </td>
+      <td className="py-1.5 px-2 min-w-[118px]">
+        <select
+          aria-label={`Status for ${project.projectCode}`}
+          value={draft.status}
+          onChange={(e) => {
+            const next = { ...draft, status: e.target.value as ProjectStatus };
+            setDraft(next);
+            void commitIfValid(next);
+          }}
+          className={`${CELL_INPUT} capitalize`}
+        >
+          {(['draft', 'active', 'in-production', 'completed', 'archived'] as const).map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </td>
+      <td className="py-1.5 px-2 text-end font-mono tabular-nums text-xs">
+        {formatInt(pieceCount, numerals)}
+      </td>
+      <td className="py-1.5 px-3 text-end whitespace-nowrap space-x-1">
+        <button
+          type="button"
+          onClick={onSelectActive}
+          className={`text-xs px-2 py-1 rounded border font-medium whitespace-nowrap ${
+            selected
+              ? 'bg-sky-600 text-white border-sky-600'
+              : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          {selected ? 'Active' : 'Open'}
+        </button>
+        <button
+          type="button"
+          onClick={() => void onDuplicate()}
+          title="Duplicate"
+          aria-label={`Duplicate ${project.name}`}
+          className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+        >
+          <Copy className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onExport}
+          title="Export JSON"
+          aria-label={`Export ${project.name}`}
+          className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+        >
+          <Download className="w-3.5 h-3.5" />
+        </button>
+        {canDelete && (
+          <button
+            type="button"
+            onClick={() => void onDelete()}
+            aria-label={`Delete ${project.name}`}
+            className="p-1.5 text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+};
 
 export const ProjectsModule: React.FC = () => {
   const {
@@ -18,20 +167,15 @@ export const ProjectsModule: React.FC = () => {
     notify,
   } = useApp();
 
-  const [editing, setEditing] = useState<ProjectRecord | null>(null);
   const [compareIds, setCompareIds] = useState<[string, string]>(['', '']);
   const [snapshotLabel, setSnapshotLabel] = useState('');
+  const newNameRef = useRef<HTMLInputElement | null>(null);
 
-  const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0];
-  const activeVersions = projectVersions
-    .filter((v) => v.projectId === activeProject?.id)
-    .sort((a, b) => b.versionNumber - a.versionNumber);
-
-  const openNew = () => {
+  const buildBlank = (): ProjectRecord => {
     const now = new Date().toISOString();
-    setEditing({
+    return {
       id: `prj_${Date.now()}`,
-      projectCode: `PRJ-2026-${Math.floor(Math.random() * 900 + 100)}`,
+      projectCode: `PRJ-${String(projects.length + 1).padStart(3, '0')}`,
       name: '',
       client: '',
       description: '',
@@ -47,19 +191,33 @@ export const ProjectsModule: React.FC = () => {
       additionalExpenses: [],
       notes: '',
       attachments: [],
-    });
+    };
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editing || !editing.name.trim()) {
-      notify('Project name is required.', 'error');
+  const [newRow, setNewRow] = useState<ProjectRecord>(() => buildBlank());
+
+  const activeProject = projects.find((p) => p.id === activeProjectId) || projects[0];
+  const activeVersions = projectVersions
+    .filter((v) => v.projectId === activeProject?.id)
+    .sort((a, b) => b.versionNumber - a.versionNumber);
+
+  const handleAddInlineProject = async () => {
+    if (!newRow.name.trim() || !newRow.projectCode.trim()) {
+      notify('Enter Project Code and Project Name in the quick-entry row.', 'error');
+      newNameRef.current?.focus();
       return;
     }
-    await saveRecord('projects', { ...editing, updatedAt: new Date().toISOString() });
-    setActiveProjectId(editing.id);
-    setEditing(null);
-    notify(`Saved project "${editing.name}".`, 'success');
+    const now = new Date().toISOString();
+    const record: ProjectRecord = {
+      ...newRow,
+      id: `prj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await saveRecord('projects', record);
+    setActiveProjectId(record.id);
+    notify(`Saved project "${record.name}".`, 'success');
+    setNewRow(buildBlank());
   };
 
   const handleDuplicate = async (prj: ProjectRecord) => {
@@ -158,86 +316,117 @@ export const ProjectsModule: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Projects & Revision Control</h2>
+        <h2 className="text-base font-semibold">Projects & Revision Control (Inline Table)</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0">
             <Upload className="w-3.5 h-3.5" /> Import Project JSON
             <input type="file" accept=".json" onChange={handleImportProject} className="hidden" />
           </label>
           <button
             type="button"
-            onClick={openNew}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-amber-600 text-white hover:bg-amber-700"
+            onClick={() => newNameRef.current?.focus()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-sky-600 text-white hover:bg-sky-700 whitespace-nowrap shrink-0"
           >
-            <FolderPlus className="w-3.5 h-3.5" /> New Project
+            <FolderPlus className="w-3.5 h-3.5" /> Quick Entry Row
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Project Table */}
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto">
-          <table className="w-full text-sm text-start">
+        {/* Inline Editable Project Table */}
+        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs text-start">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                <th className="py-2.5 px-4 text-start font-medium">Project</th>
-                <th className="py-2.5 px-3 text-start font-medium">Client</th>
-                <th className="py-2.5 px-3 text-start font-medium">Status</th>
-                <th className="py-2.5 px-3 text-end font-medium">Parts</th>
-                <th className="py-2.5 px-4 text-end font-medium">Actions</th>
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th className="py-2.5 px-2.5 text-start font-semibold">Code</th>
+                <th className="py-2.5 px-2 text-start font-semibold">Project Name</th>
+                <th className="py-2.5 px-2 text-start font-semibold">Client</th>
+                <th className="py-2.5 px-2 text-start font-semibold">Status</th>
+                <th className="py-2.5 px-2 text-end font-semibold">Parts</th>
+                <th className="py-2.5 px-3 text-end font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr data-testid="project-new-row" className="bg-sky-50/50 dark:bg-sky-950/20">
+                <td className="py-2 px-2.5 min-w-[112px]">
+                  <input
+                    aria-label="New project code"
+                    value={newRow.projectCode}
+                    onChange={(e) => setNewRow({ ...newRow, projectCode: e.target.value })}
+                    onKeyDown={(e) => e.key === 'Enter' && void handleAddInlineProject()}
+                    className={`${CELL_INPUT} font-mono`}
+                  />
+                </td>
+                <td className="py-2 px-2 min-w-[165px]">
+                  <input
+                    ref={newNameRef}
+                    aria-label="New project name"
+                    placeholder="+ Project name & Enter"
+                    value={newRow.name}
+                    onChange={(e) => setNewRow({ ...newRow, name: e.target.value })}
+                    onKeyDown={(e) => e.key === 'Enter' && void handleAddInlineProject()}
+                    className={CELL_INPUT}
+                  />
+                </td>
+                <td className="py-2 px-2 min-w-[125px]">
+                  <input
+                    aria-label="New project client"
+                    placeholder="Client"
+                    value={newRow.client}
+                    onChange={(e) => setNewRow({ ...newRow, client: e.target.value })}
+                    onKeyDown={(e) => e.key === 'Enter' && void handleAddInlineProject()}
+                    className={CELL_INPUT}
+                  />
+                </td>
+                <td className="py-2 px-2 min-w-[118px]">
+                  <select
+                    aria-label="New project status"
+                    value={newRow.status}
+                    onChange={(e) => setNewRow({ ...newRow, status: e.target.value as ProjectStatus })}
+                    className={`${CELL_INPUT} capitalize`}
+                  >
+                    {(['draft', 'active', 'in-production', 'completed', 'archived'] as const).map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="py-2 px-2 text-end font-mono text-slate-400">—</td>
+                <td className="py-2 px-3 text-end">
+                  <button
+                    type="button"
+                    onClick={() => void handleAddInlineProject()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-sky-600 text-white hover:bg-sky-700 whitespace-nowrap shrink-0"
+                  >
+                    <Check className="w-3.5 h-3.5" /> Add
+                  </button>
+                </td>
+              </tr>
+
               {projects.map((p) => {
                 const prjParts = parts.filter((pt) => pt.projectId === p.id);
-                const selected = p.id === activeProject?.id;
+                const pieceCount = prjParts.reduce((s, i) => s + i.quantity, 0);
                 return (
-                  <tr
+                  <ProjectEditableRow
                     key={p.id}
-                    className={selected ? 'bg-amber-50/60 dark:bg-amber-950/20' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}
-                  >
-                    <td className="py-3 px-4">
-                      <button
-                        type="button"
-                        onClick={() => setActiveProjectId(p.id)}
-                        className="text-start font-semibold text-slate-900 dark:text-slate-100 hover:underline"
-                      >
-                        {p.name}
-                      </button>
-                      <div className="font-mono text-xs text-slate-500">{p.projectCode} · v{p.version}</div>
-                    </td>
-                    <td className="py-3 px-3 text-xs">{p.client}</td>
-                    <td className="py-3 px-3 text-xs capitalize">{p.status}</td>
-                    <td className="py-3 px-3 text-end font-mono tabular-nums text-xs">
-                      {formatInt(prjParts.reduce((s, i) => s + i.quantity, 0), settings.numerals)}
-                    </td>
-                    <td className="py-3 px-4 text-end whitespace-nowrap space-x-1">
-                      <button type="button" onClick={() => setEditing(p)} className="text-xs px-2 py-1 rounded border border-slate-200 dark:border-slate-700">Edit</button>
-                      <button type="button" onClick={() => handleDuplicate(p)} title="Duplicate" aria-label={`Duplicate ${p.name}`} className="p-1.5 text-slate-500 hover:text-slate-900"><Copy className="w-3.5 h-3.5" /></button>
-                      <button
-                        type="button"
-                        onClick={() => exportJsonFile({ project: p, parts: prjParts }, `${p.projectCode}.json`)}
-                        title="Export JSON"
-                        aria-label={`Export ${p.name}`}
-                        className="p-1.5 text-slate-500 hover:text-slate-900"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </button>
-                      {projects.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await removeRecord('projects', p.id);
-                            notify(`Deleted "${p.name}".`, 'info');
-                          }}
-                          aria-label={`Delete ${p.name}`}
-                          className="p-1.5 text-slate-500 hover:text-red-600"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
+                    project={p}
+                    pieceCount={pieceCount}
+                    selected={p.id === activeProject?.id}
+                    canDelete={projects.length > 1}
+                    numerals={settings.numerals}
+                    onSelectActive={() => setActiveProjectId(p.id)}
+                    onCommit={async (next) => {
+                      await saveRecord('projects', next);
+                      notify(`Saved project "${next.name}".`, 'success');
+                    }}
+                    onDuplicate={() => handleDuplicate(p)}
+                    onExport={() => exportJsonFile({ project: p, parts: prjParts }, `${p.projectCode}.json`)}
+                    onDelete={async () => {
+                      await removeRecord('projects', p.id);
+                      notify(`Deleted "${p.name}".`, 'info');
+                    }}
+                  />
                 );
               })}
             </tbody>
@@ -245,9 +434,9 @@ export const ProjectsModule: React.FC = () => {
         </div>
 
         {/* Version Snapshots & Comparison */}
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-amber-600" />
+            <History className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <h3 className="text-sm font-semibold">
               Version Snapshots — {activeProject?.projectCode}
             </h3>
@@ -303,7 +492,11 @@ export const ProjectsModule: React.FC = () => {
                   className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 >
                   <option value="">Select Version A</option>
-                  {activeVersions.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                  {activeVersions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
                 </select>
                 <select
                   value={compareIds[1]}
@@ -311,7 +504,11 @@ export const ProjectsModule: React.FC = () => {
                   className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 >
                   <option value="">Select Version B</option>
-                  {activeVersions.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                  {activeVersions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               {snapA && snapB && (
@@ -324,44 +521,6 @@ export const ProjectsModule: React.FC = () => {
           )}
         </div>
       </div>
-
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleSave} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg w-full max-w-lg p-6 space-y-4">
-            <h3 className="text-lg font-semibold">Project Details</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <label className="block">
-                <span className="text-xs text-slate-500">Project Code</span>
-                <input required value={editing.projectCode} onChange={(e) => setEditing({ ...editing, projectCode: e.target.value })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono" />
-              </label>
-              <label className="block">
-                <span className="text-xs text-slate-500">Status</span>
-                <select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value as ProjectStatus })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-                  {(['draft', 'active', 'in-production', 'completed', 'archived'] as const).map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-xs text-slate-500">Project Name *</span>
-                <input required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-xs text-slate-500">Client</span>
-                <input value={editing.client} onChange={(e) => setEditing({ ...editing, client: e.target.value })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-xs text-slate-500">Description</span>
-                <textarea rows={2} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} className="mt-1 w-full px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
-              </label>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 text-xs rounded border border-slate-200 dark:border-slate-700">Cancel</button>
-              <button type="submit" className="px-4 py-2 text-xs font-medium rounded bg-amber-600 text-white hover:bg-amber-700">Save Project</button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 };

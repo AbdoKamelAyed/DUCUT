@@ -1,5 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { AppProvider, useApp } from './app/AppContext';
+import { FirebaseProvider } from './firebase/FirebaseContext';
+import { ToastProvider } from './hooks/useToastManager';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { t } from './config/i18n';
 import { AppShell } from './layouts/AppShell';
@@ -50,6 +52,16 @@ const CostingModule = lazy(() =>
 );
 const ReportsModule = lazy(() =>
   import('./modules/ReportsModule').then((m) => ({ default: m.ReportsModule }))
+);
+const ClientsAndApisModule = lazy(() =>
+  import('./modules/ClientsAndApisModule').then((m) => ({
+    default: m.ClientsAndApisModule,
+  }))
+);
+const ActionDeploymentModule = lazy(() =>
+  import('./modules/ActionDeploymentModule').then((m) => ({
+    default: m.ActionDeploymentModule,
+  }))
 );
 const SettingsAndSyncModule = lazy(() =>
   import('./modules/SettingsAndSyncModule').then((m) => ({ default: m.SettingsAndSyncModule }))
@@ -118,6 +130,10 @@ const ModuleRouter: React.FC = () => {
         return <CostingModule />;
       case 'reports':
         return <ReportsModule />;
+      case 'clients':
+        return <ClientsAndApisModule />;
+      case 'deployment':
+        return <ActionDeploymentModule />;
       case 'settings':
         return <SettingsAndSyncModule />;
       default:
@@ -143,9 +159,13 @@ const ModuleRouter: React.FC = () => {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AppProvider>
-        <ModuleRouter />
-      </AppProvider>
+      <ToastProvider>
+        <FirebaseProvider>
+          <AppProvider>
+            <ModuleRouter />
+          </AppProvider>
+        </FirebaseProvider>
+      </ToastProvider>
     </ErrorBoundary>
   );
 }

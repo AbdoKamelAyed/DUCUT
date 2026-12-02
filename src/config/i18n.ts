@@ -43,6 +43,8 @@ export const MODULE_LABELS: Record<ModuleRoute, { en: string; ar: string }> = {
   offcuts: { en: 'Offcuts & Remnants', ar: 'إدارة الفضلات والبواقي' },
   costing: { en: 'Material Costing', ar: 'حساب التكاليف' },
   reports: { en: 'Engineering Reports', ar: 'التقارير والتصدير' },
+  clients: { en: 'Clients & Integrated APIs', ar: 'العملاء والواجهات البرمجية' },
+  deployment: { en: 'Action Deployment & Node.js', ar: 'النشر الآلي وخادم Node.js' },
   settings: { en: 'Settings & GitHub Sync', ar: 'الإعدادات والمزامنة' },
 };
 

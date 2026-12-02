@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "ClientAccount": {
+      "title": "ClientAccount",
+      "description": "Industrial woodworking or joinery client account owned by the authenticated workshop engineer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the client record owner."
+        },
+        "clientCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9\\-]{2,32}$",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Unique factory client reference code."
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Registered company or architectural firm name."
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Primary buyer or engineering contact person."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Client contact email address."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Client phone number."
+        },
+        "industry": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Client sector (e.g. Architectural Millwork, Hospitality Fit-Out)."
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Client country or shipping destination."
+        },
+        "creditTier": {
+          "type": "string",
+          "enum": ["standard", "preferred", "enterprise"],
+          "description": "Commercial tier for project costing terms."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "on-hold", "archived"],
+          "description": "Lifecycle status of the client account."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Manufacturing and delivery requirements."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when client record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when client record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientCode",
+        "companyName",
+        "contactName",
+        "email",
+        "creditTier",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ClientProjectRecord": {
+      "title": "ClientProjectRecord",
+      "description": "Production cabinetry or joinery project linked under a parent client account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the record owner."
+        },
+        "clientId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Parent client document ID."
+        },
+        "projectCode": {
+          "type": "string",
+          "pattern": "^[A-Z0-9\\-]{2,32}$",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Project engineering code."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Project title."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "in-production", "completed", "archived"],
+          "description": "Shop-floor execution stage."
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "maxLength": 3,
+          "description": "Three-letter ISO currency code."
+        },
+        "estimatedCost": {
+          "type": "number",
+          "description": "Estimated total production cost."
+        },
+        "partCount": {
+          "type": "number",
+          "description": "Total cut-list piece quantity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "projectCode",
+        "name",
+        "status",
+        "currency",
+        "estimatedCost",
+        "partCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfilePublic": {
+      "title": "UserProfilePublic",
+      "description": "Non-PII engineer workspace profile document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["engineer"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientAccount" },
+      "description": "Owner-scoped industrial client accounts."
+    },
+    "/clients/{clientId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ClientProjectRecord" },
+      "description": "Production jobs synchronized under each client account."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfilePublic" },
+      "description": "Authenticated user display profile without PII."
+    }
+  }
+}
