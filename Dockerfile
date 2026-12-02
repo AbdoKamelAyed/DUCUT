@@ -2,8 +2,8 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json ./
-RUN npm install --no-audit --no-fund
+COPY package.json .npmrc* ./
+RUN npm install --no-audit --no-fund --legacy-peer-deps
 
 COPY . .
 RUN npm run build
@@ -15,13 +15,14 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+COPY package.json .npmrc* ./
+RUN npm install --omit=dev --no-audit --no-fund --legacy-peer-deps
 
 COPY --from=builder /app/dist ./dist
 COPY server.ts ./server.ts
 COPY src/engines ./src/engines
 COPY src/types ./src/types
+COPY src/data ./src/data
 
 RUN mkdir -p /app/data/snapshots && chown -R node:node /app
 USER node

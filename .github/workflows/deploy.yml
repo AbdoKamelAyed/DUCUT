@@ -37,7 +37,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Run TypeScript check
         run: npm run lint
@@ -73,7 +73,7 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Build static bundle for GitHub Pages
         env:
@@ -110,18 +110,19 @@ jobs:
           node-version: '22'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Build Node.js production bundle
         run: npm run build
 
       - name: Prepare deployable Node.js artifact directory
         run: |
-          mkdir -p release-bundle/src/engines release-bundle/src/types
+          mkdir -p release-bundle/src/engines release-bundle/src/types release-bundle/src/data
           cp -r dist release-bundle/dist
-          cp server.ts package.json Dockerfile .dockerignore release-bundle/
+          cp server.ts package.json .npmrc Dockerfile .dockerignore release-bundle/
           cp -r src/engines/* release-bundle/src/engines/
           cp -r src/types/* release-bundle/src/types/
+          cp -r src/data/* release-bundle/src/data/
 
       - name: Upload Node.js production server artifact
         uses: actions/upload-artifact@v4
