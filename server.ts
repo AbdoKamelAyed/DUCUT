@@ -22,9 +22,12 @@ import {
 } from './src/data/seedData.ts';
 import type {
   CutListPart,
+  IndustrialPanel,
   LengthUnit,
   OptimizationInput,
+  PlywoodProduct,
   ProjectRecord,
+  TimberSpecies,
 } from './src/types/domain.ts';
 
 dotenv.config();
@@ -133,15 +136,15 @@ export async function createApp(options?: { enableVite?: boolean; snapshotsDir?:
     const matches = (text: string) => !q || text.toLowerCase().includes(q);
     const timber =
       category === 'all' || category === 'timber'
-        ? SEED_TIMBER_SPECIES.filter((t) => matches(`${t.commonName} ${t.scientificName} ${t.originCountry}`))
+        ? SEED_TIMBER_SPECIES.filter((t: TimberSpecies) => matches(`${t.commonName} ${t.scientificName} ${t.originCountry}`))
         : [];
     const plywood =
       category === 'all' || category === 'plywood'
-        ? SEED_PLYWOOD.filter((p) => matches(`${p.productName} ${p.productCode} ${p.manufacturer}`))
+        ? SEED_PLYWOOD.filter((p: PlywoodProduct) => matches(`${p.productName} ${p.productCode} ${p.manufacturer}`))
         : [];
     const panels =
       category === 'all' || category === 'panels'
-        ? SEED_INDUSTRIAL_PANELS.filter((p) => matches(`${p.productName} ${p.materialCode} ${p.category}`))
+        ? SEED_INDUSTRIAL_PANELS.filter((p: IndustrialPanel) => matches(`${p.productName} ${p.materialCode} ${p.category}`))
         : [];
 
     res.json({

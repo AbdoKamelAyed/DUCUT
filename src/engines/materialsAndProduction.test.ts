@@ -7,6 +7,7 @@ import {
   SEED_PLYWOOD,
   SEED_PROJECTS,
 } from '../data/seedData';
+import type { CutListPart } from '../types/domain';
 import { buildCatalogPriceMap, calculateProjectCost } from './costing';
 import { calculateEdgeBanding } from './edgeBanding';
 import { analyzeLayeredMaterial } from './layeredMaterials';
@@ -25,7 +26,7 @@ describe('Layered Materials, Edge-Banding, Costing, Offcuts, ID & XLSX Engines',
   });
 
   it('calculates 4-edge banding totals, waste allowance, and roll count', () => {
-    const kitchenParts = SEED_CUT_LIST_PARTS.filter((p) => p.projectId === 'prj_exec_kitchen');
+    const kitchenParts = SEED_CUT_LIST_PARTS.filter((p: CutListPart) => p.projectId === 'prj_exec_kitchen');
     const eb = calculateEdgeBanding(kitchenParts, 10);
     expect(eb.netLengthMeters).toBeGreaterThan(40);
     expect(eb.totalRequiredMeters).toBeCloseTo(eb.netLengthMeters * 1.1, 4);

@@ -5,10 +5,10 @@ import {
   runCuttingOptimization,
   validateLayoutNoOverlaps,
 } from './cuttingOptimization';
-import type { CutListPart, OptimizationInput } from '../types/domain';
+import type { CutListPart, OffcutItem, OptimizationInput } from '../types/domain';
 
 const kitchenOakParts = SEED_CUT_LIST_PARTS.filter(
-  (p) => p.projectId === 'prj_exec_kitchen'
+  (p: CutListPart) => p.projectId === 'prj_exec_kitchen'
 );
 
 const BASE_BENCHMARK_INPUT: Omit<OptimizationInput, 'algorithm'> = {
@@ -24,7 +24,7 @@ const BASE_BENCHMARK_INPUT: Omit<OptimizationInput, 'algorithm'> = {
   minOffcutLengthMm: 400,
   defectZones: [],
   parts: kitchenOakParts,
-  availableOffcuts: SEED_OFFCUTS.filter((o) => o.materialId === 'pan_mfc_oak_18'),
+  availableOffcuts: SEED_OFFCUTS.filter((o: OffcutItem) => o.materialId === 'pan_mfc_oak_18'),
 };
 
 describe('2D Sheet Cutting Optimization Engine & Benchmarks', () => {
